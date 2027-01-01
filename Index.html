@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BLOCKFORGE - 3D Sandbox & Studio</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; border-radius: 0 !important; font-family: Arial, Helvetica, sans-serif; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #1e1e1e; color: #e0e0e0; font-size: 12px; }
+  input, textarea, select, button { font-size: 12px; color: #e0e0e0; background: #2c2c2c; border: 1px solid #4a4a4a; outline: none; padding: 4px 6px; user-select: text; -webkit-user-select: text; }
+  button { cursor: pointer; background: #383838; }
+  button:hover { background: #484848; }
+  button:active { background: #252525; }
+  button.primary { background: #2b6cb0; border-color: #3182ce; color: #fff; }
+  button.danger { background: #9b2c2c; border-color: #c53030; color: #fff; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .hidden { display: none !important; }
+
+  /* Layout */
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  #topbar { height: 34px; background: #141414; border-bottom: 1px solid #3c3c3c; display: flex; align-items: center; padding: 0 6px; gap: 6px; z-index: 50; flex-shrink: 0; overflow-x: auto; }
+  #topbar .brand { font-weight: bold; color: #5aa9ff; letter-spacing: 1px; margin-right: 6px; white-space: nowrap; }
+  #topbar .spacer { flex: 1; }
+  #main { flex: 1; position: relative; display: flex; overflow: hidden; }
+
+  /* Viewport */
+  #viewport-wrap { flex: 1; position: relative; background: #74a4d8; overflow: hidden; touch-action: none; }
+  #c { width: 100%; height: 100%; display: block; }
+
+  /* Auth / Top Screen */
+  #auth-screen { position: fixed; inset: 0; background: #1b1b1b; z-index: 200; display: flex; flex-direction: column; }
+  #auth-header { background: #121212; border-bottom: 1px solid #3a3a3a; padding: 10px 14px; font-weight: bold; color: #5aa9ff; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  #auth-body { display: flex; flex: 1; overflow-y: auto; flex-wrap: wrap; }
+  .auth-panel { width: 320px; max-width: 100%; padding: 14px; border-right: 1px solid #3a3a3a; display: flex; flex-direction: column; gap: 8px; background: #222; }
+  .auth-info { flex: 1; min-width: 240px; padding: 14px; color: #bdbdbd; line-height: 1.5; }
+  .tab-row { display: flex; gap: 2px; }
+  .tab-row button { flex: 1; }
+  .tab-row button.active { background: #2b6cb0; color: #fff; border-color: #3182ce; }
+  #auth-msg { color: #ff8080; min-height: 16px; font-size: 11px; }
+
+  /* Panels (Left / Right) */
+  .side-panel { width: 230px; background: #222; border-left: 1px solid #3c3c3c; border-right: 1px solid #3c3c3c; display: flex; flex-direction: column; z-index: 20; flex-shrink: 0; overflow: hidden; }
+  .panel-title { background: #181818; border-bottom: 1px solid #3c3c3c; padding: 4px 6px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+  .panel-scroll { flex: 1; overflow-y: auto; padding: 4px; }
+
+  /* Explorer Tree */
+  .tree-item { padding: 3px 4px; cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; border: 1px solid transparent; }
+  .tree-item:hover { background: #303030; }
+  .tree-item.selected { background: #2b5580; border-color: #4f8ac9; color: #fff; }
+  .tree-indent { display: inline-block; width: 12px; }
+  .tree-icon { width: 10px; height: 10px; display: inline-block; flex-shrink: 0; border: 1px solid #000; }
+
+  /* Properties */
+  .prop-row { display: flex; align-items: center; margin-bottom: 3px; gap: 4px; }
+  .prop-row label { width: 82px; color: #b5b5b5; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .prop-row input, .prop-row select { flex: 1; min-width: 0; padding: 2px 4px; }
+  .prop-vec { display: flex; flex: 1; gap: 2px; min-width: 0; }
+  .prop-vec input { width: 100%; padding: 2px; text-align: center; }
+
+  /* Studio Toolbar */
+  #studio-tools { position: absolute; top: 6px; left: 6px; display: flex; gap: 3px; flex-wrap: wrap; z-index: 15; }
+  #studio-tools button.active { background: #2b6cb0; color: #fff; border-color: #5aa9ff; }
+
+  /* Chat (Top-Left corner during play, never center) */
+  #chat-box { position: absolute; top: 6px; left: 6px; width: 250px; max-width: 55vw; z-index: 18; display: flex; flex-direction: column; background: rgba(15,15,15,0.72); border: 1px solid #3c3c3c; }
+  #chat-log { height: 110px; overflow-y: auto; padding: 4px; font-size: 11px; line-height: 1.35; word-wrap: break-word; }
+  #chat-form { display: flex; border-top: 1px solid #3c3c3c; }
+  #chat-input { flex: 1; border: none; background: rgba(0,0,0,0.5); padding: 4px; }
+
+  /* Playerlist (Top-Right corner) */
+  #playerlist-box { position: absolute; top: 6px; right: 6px; width: 165px; max-height: 140px; overflow-y: auto; background: rgba(15,15,15,0.72); border: 1px solid #3c3c3c; z-index: 18; }
+  #playerlist-box .pl-head { background: rgba(30,30,30,0.9); padding: 3px 5px; font-weight: bold; border-bottom: 1px solid #3c3c3c; }
+  .pl-row { padding: 2px 5px; display: flex; justify-content: space-between; font-size: 11px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+
+  /* HUD Health & Backpack (Bottom edge) */
+  #hud-bottom { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 18; pointer-events: none; }
+  #hp-wrap { width: 180px; height: 12px; background: #222; border: 1px solid #000; position: relative; }
+  #hp-bar { height: 100%; background: #38a169; width: 100%; }
+  #hp-text { position: absolute; inset: 0; text-align: center; font-size: 9px; line-height: 10px; color: #fff; font-weight: bold; }
+  #hotbar { display: flex; gap: 3px; pointer-events: auto; }
+  .slot { width: 42px; height: 42px; background: rgba(20,20,20,0.78); border: 1px solid #555; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; cursor: pointer; text-align: center; overflow: hidden; padding: 2px; }
+  .slot.equipped { border: 2px solid #5aa9ff; background: rgba(43,108,176,0.45); }
+
+  /* Custom PlayerGui overlay container */
+  #player-gui { position: absolute; inset: 0; pointer-events: none; z-index: 16; }
+  #player-gui > * { pointer-events: auto; }
+
+  /* Mobile controls */
+  #mobile-controls { position: absolute; inset: 0; pointer-events: none; z-index: 19; }
+  #joy-base { position: absolute; bottom: 18px; left: 18px; width: 100px; height: 100px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.35); pointer-events: auto; touch-action: none; }
+  #joy-knob { position: absolute; left: 32px; top: 32px; width: 36px; height: 36px; background: rgba(255,255,255,0.45); border: 1px solid #fff; }
+  #btn-jump { position: absolute; bottom: 26px; right: 20px; width: 64px; height: 64px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.45); color: #fff; font-weight: bold; pointer-events: auto; touch-action: none; }
+  #btn-use { position: absolute; bottom: 98px; right: 26px; width: 52px; height: 42px; background: rgba(43,108,176,0.45); border: 1px solid #5aa9ff; color: #fff; font-size: 11px; pointer-events: auto; touch-action: none; }
+
+  /* Output Console (Bottom drawer for Studio) */
+  #output-panel { height: 110px; background: #161616; border-top: 1px solid #3c3c3c; display: flex; flex-direction: column; flex-shrink: 0; }
+  #output-log { flex: 1; overflow-y: auto; padding: 4px 6px; font-family: monospace; font-size: 11px; line-height: 1.3; }
+  .log-info { color: #d0d0d0; }
+  .log-warn { color: #f6e05e; }
+  .log-err { color: #fc8181; }
+
+  /* Sub-views (Games Browser, Avatar Editor, Script Editor, Publish) */
+  .dock-view { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #1f1f1f; z-index: 40; display: flex; flex-direction: column; overflow: hidden; }
+  .dock-header { background: #141414; border-bottom: 1px solid #3c3c3c; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+  .dock-content { flex: 1; overflow-y: auto; padding: 10px; }
+  .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .game-card { background: #292929; border: 1px solid #444; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .game-thumb { height: 70px; background: #365f8c; border: 1px solid #111; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #fff; font-size: 14px; }
+  .code-editor { width: 100%; height: 100%; min-height: 200px; background: #141414; color: #e2e8f0; font-family: monospace; font-size: 12px; border: 1px solid #3c3c3c; padding: 8px; resize: none; line-height: 1.4; }
+  .color-grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .swatch { width: 24px; height: 24px; border: 1px solid #000; cursor: pointer; }
+
+  @media (max-width: 760px) {
+    .side-panel { width: 170px; }
+    #chat-box { width: 190px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div id="auth-header">
+    <span>BLOCKFORGE</span>
+    <span style="font-size:11px; color:#aaa; font-weight:normal;">No FilteringEnabled · Local + WebSocket Multiplayer</span>
+  </div>
+  <div id="auth-body">
+    <div class="auth-panel">
+      <div class="tab-row">
+        <button id="tab-login" class="active">Login</button>
+        <button id="tab-signup">Sign Up</button>
+      </div>
+      <label>Username</label>
+      <input id="auth-user" type="text" placeholder="3-18 chars, A-Z, 0-9, _" autocomplete="off">
+      <label>Password</label>
+      <input id="auth-pass" type="password" placeholder="Min 4 chars">
+      <div id="auth-confirm-wrap" class="hidden" style="display:flex; flex-direction:column; gap:4px;">
+        <label>Confirm Password</label>
+        <input id="auth-pass2" type="password" placeholder="Repeat password">
+      </div>
+      <div id="auth-msg"></div>
+      <button id="auth-submit" class="primary">Login</button>
+      <hr style="border:0; border-top:1px solid #3a3a3a; width:100%;">
+      <button id="auth-ghost">Play as Ghost (Temporary ID)</button>
+      <label style="font-size:10px; color:#999;">Optional Online Server URL (ws:// or wss://):</label>
+      <input id="auth-ws" type="text" placeholder="Leave empty for local multi-tab">
+    </div>
+    <div class="auth-info">
+      <h3 style="margin-top:0; color:#fff;">Welcome to Blockforge</h3>
+      <p>Build 3D games, write live scripts with direct access to all services, customize your avatar colors, and play online.</p>
+      <ul style="padding-left:18px;">
+        <li><b>Registered users:</b> Save avatar colors, publish games, chat, build in Studio.</li>
+        <li><b>Ghost mode:</b> Visible to all players with a temporary ID (e.g. <code>ghost_4f9a1c2b</code>) that frees up when you leave. Cannot publish games or edit avatar colors.</li>
+        <li><b>Services included:</b> Workspace, Players, Lighting, ServerScriptService, StarterGui, StarterPack, SoundService, Teams, TweenService, Debris, ChatService, DataStoreService.</li>
+        <li><b>No FilteringEnabled:</b> Scripts can modify anything directly during runtime.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+  <div id="topbar">
+    <span class="brand">BLOCKFORGE</span>
+    <button id="nav-games">Games</button>
+    <button id="nav-studio">Studio</button>
+    <button id="nav-avatar">Avatar</button>
+    <button id="nav-play" class="primary">Play Test</button>
+    <button id="nav-stop" class="danger hidden">Stop</button>
+    <button id="nav-publish">Publish</button>
+    <span class="spacer"></span>
+    <button id="btn-toggle-left">Explorer</button>
+    <button id="btn-toggle-right">Props</button>
+    <button id="btn-toggle-out">Output</button>
+    <span id="user-badge" style="color:#ffd166; font-weight:bold; white-space:nowrap;"></span>
+    <button id="btn-logout">Logout</button>
+  </div>
+
+  <div id="main">
+    <!-- LEFT: EXPLORER -->
+    <div id="explorer-panel" class="side-panel">
+      <div class="panel-title">
+        <span>Explorer</span>
+        <select id="add-class-select" style="width:92px; padding:1px;">
+          <option value="">+ Add...</option>
+          <option value="Part">Part</option>
+          <option value="SpawnLocation">Spawn</option>
+          <option value="Script">Script</option>
+          <option value="Tool">Tool</option>
+          <option value="Sound">Sound</option>
+          <option value="PointLight">PointLight</option>
+          <option value="Folder">Folder</option>
+          <option value="ScreenGui">ScreenGui</option>
+          <option value="TextLabel">TextLabel</option>
+          <option value="TextButton">TextButton</option>
+          <option value="Team">Team</option>
+          <option value="Model">Model</option>
+        </select>
+      </div>
+      <div id="explorer-tree" class="panel-scroll"></div>
+    </div>
+
+    <!-- CENTER: 3D VIEWPORT -->
+    <div id="viewport-wrap">
+      <canvas id="c"></canvas>
+
+      <!-- Studio Toolbar -->
+      <div id="studio-tools">
+        <button data-tool="select" class="active">Select</button>
+        <button data-tool="move">Move</button>
+        <button data-tool="scale">Scale</button>
+        <button data-tool="rotate">Rotate</button>
+        <button id="tool-dup">Dup</button>
+        <button id="tool-del" class="danger">Del</button>
+        <button id="tool-focus">Focus</button>
+        <button id="tool-script">Edit Script</button>
+      </div>
+
+      <!-- In-Game Chat -->
+      <div id="chat-box" class="hidden">
+        <div id="chat-log"></div>
+        <form id="chat-form">
+          <input id="chat-input" type="text" placeholder="Chat message..." autocomplete="off">
+          <button type="submit">Send</button>
+        </form>
+      </div>
+
+      <!-- Player List -->
+      <div id="playerlist-box" class="hidden">
+        <div class="pl-head">Players</div>
+        <div id="playerlist-rows"></div>
+      </div>
+
+      <!-- Custom PlayerGui -->
+      <div id="player-gui"></div>
+
+      <!-- Bottom HUD -->
+      <div id="hud-bottom" class="hidden">
+        <div id="hp-wrap">
+          <div id="hp-bar"></div>
+          <div id="hp-text">100 / 100</div>
+        </div>
+        <div id="hotbar"></div>
+      </div>
+
+      <!-- Mobile Controls -->
+      <div id="mobile-controls" class="hidden">
+        <div id="joy-base"><div id="joy-knob"></div></div>
+        <button id="btn-use">USE</button>
+        <button id="btn-jump">JUMP</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: PROPERTIES -->
+    <div id="props-panel" class="side-panel">
+      <div class="panel-title"><span>Properties</span><span id="prop-class" style="color:#888; font-weight:normal;"></span></div>
+      <div id="props-body" class="panel-scroll">Select an object in Explorer or viewport.</div>
+    </div>
+
+    <!-- GAMES BROWSER OVERLAY -->
+    <div id="view-games" class="dock-view hidden">
+      <div class="dock-header">
+        <span>Games Catalog</span>
+        <button onclick="UI.showView('studio')">Open Studio</button>
+      </div>
+      <div class="dock-content">
+        <div id="games-grid" class="game-grid"></div>
+      </div>
+    </div>
+
+    <!-- AVATAR EDITOR OVERLAY -->
+    <div id="view-avatar" class="dock-view hidden">
+      <div class="dock-header">
+        <span>Avatar Colors</span>
+        <button onclick="UI.showView('studio')">Close</button>
+      </div>
+      <div class="dock-content">
+        <p id="avatar-ghost-note" class="hidden" style="color:#ff9e9e;">Ghosts cannot change avatar colors. Create an account to customize your character.</p>
+        <div style="display:flex; gap:16px; flex-wrap:wrap;">
+          <div id="avatar-parts" style="display:flex; flex-direction:column; gap:6px; width:160px;"></div>
+          <div style="flex:1; min-width:200px;">
+            <div>Select color for: <b id="avatar-selected-part">Torso</b></div>
+            <div id="avatar-palette" class="color-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCRIPT EDITOR OVERLAY -->
+    <div id="view-script" class="dock-view hidden">
+      <div class="dock-header">
+        <span id="script-editor-title">Script Editor</span>
+        <div style="display:flex; gap:4px;">
+          <button id="script-save-btn" class="primary">Save</button>
+          <button id="script-run-btn">Run Now</button>
+          <button onclick="UI.showView('studio')">Close</button>
+        </div>
+      </div>
+      <div class="dock-content" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-size:11px; color:#aaa;">
+          Globals: <code>game</code>, <code>workspace</code>, <code>Players</code>, <code>Lighting</code>, <code>ServerScriptService</code>, <code>StarterGui</code>, <code>StarterPack</code>, <code>SoundService</code>, <code>Teams</code>, <code>TweenService</code>, <code>Debris</code>, <code>ChatService</code>, <code>DataStoreService</code>, <code>Instance.new(className, parent)</code>, <code>Vector3(x,y,z)</code>, <code>wait(sec)</code>, <code>print(...)</code>.
+        </div>
+        <textarea id="script-code" class="code-editor" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <!-- PUBLISH OVERLAY -->
+    <div id="view-publish" class="dock-view hidden">
+      <div class="dock-header">
+        <span>Publish Game</span>
+        <button onclick="UI.showView('studio')">Close</button>
+      </div>
+      <div class="dock-content" style="max-width:420px; display:flex; flex-direction:column; gap:8px;">
+        <p id="publish-ghost-note" class="hidden" style="color:#ff9e9e;">Ghosts cannot publish games. Sign up for a free account first.</p>
+        <label>Game Title</label>
+        <input id="pub-title" type="text" placeholder="My Awesome Obby">
+        <label>Description</label>
+        <textarea id="pub-desc" rows="4" placeholder="Describe your game..."></textarea>
+        <button id="pub-submit" class="primary">Publish to Catalog</button>
+        <div id="pub-status" style="color:#9ae6b4; font-size:11px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OUTPUT CONSOLE -->
+  <div id="output-panel">
+    <div class="panel-title">
+      <span>Output</span>
+      <button id="btn-clear-out" style="padding:1px 6px;">Clear</button>
+    </div>
+    <div id="output-log"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   BLOCKFORGE ENGINE (Single-file 3D Sandbox, Studio, Scripting & Multiplayer)
+   No FilteringEnabled, No Anti-Cheat, Direct Service Access
+============================================================================ */
+
+const LS_USERS = "bf_users_v1";
+const LS_GAMES = "bf_games_v1";
+const LS_DATASTORE = "bf_datastore_v1";
+const PALETTE = [
+  "#f5f5f5","#c9c9c9","#8c8c8c","#4a4a4a","#1f1f1f",
+  "#e53e3e","#dd6b20","#ecc94b","#48bb78","#38b2ac",
+  "#3182ce","#4c51bf","#805ad5","#d53f8c","#f6ad55",
+  "#fbd38d","#68d391","#4fd1c5","#63b3ed","#7f9cf5",
+  "#b794f4","#f687b3","#9b2c2c","#2f855a","#2b6cb0","#744210"
+];
+
+function uid() { return Math.random().toString(36).slice(2, 10); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function hexToRgb(h) {
+  const m = (h || "#888888").replace("#", "");
+  const n = parseInt(m.length === 3 ? m.split("").map(c => c + c).join("") : m, 16) || 0x888888;
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+function shadeColor(hex, factor) {
+  const c = hexToRgb(hex);
+  return `rgb(${clamp(Math.round(c.r * factor),0,255)},${clamp(Math.round(c.g * factor),0,255)},${clamp(Math.round(c.b * factor),0,255)})`;
+}
+function Vector3(x = 0, y = 0, z = 0) { return { x: +x || 0, y: +y || 0, z: +z || 0 }; }
+
+/* ---------- Output Console ---------- */
+function outLog(msg, type = "info") {
+  const box = document.getElementById("output-log");
+  if (!box) return;
+  const line = document.createElement("div");
+  line.className = "log-" + type;
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- Procedural Web Audio ---------- */
+const AudioEngine = {
+  ctx: null,
+  ensure() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+  playTone(freq = 440, dur = 0.15, vol = 0.15, type = "square") {
+    try {
+      this.ensure();
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.value = vol;
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(); o.stop(this.ctx.currentTime + dur);
+    } catch {}
+  }
+};
+
+/* ---------- Account & Ghost Session ---------- */
+const Auth = {
+  user: null,
+  isGhost: false,
+  getUsers() { try { return JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch { return {}; } },
+  saveUsers(u) { localStorage.setItem(LS_USERS, JSON.stringify(u)); },
+  genGhostName() {
+    const chars = "0123456789abcdef";
+    let s = "ghost_";
+    for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  },
+  defaultColors() {
+    return {
+      Head: "#ecc94b", Torso: "#3182ce",
+      "Left Arm": "#ecc94b", "Right Arm": "#ecc94b",
+      "Left Leg": "#48bb78", "Right Leg": "#48bb78"
+    };
+  },
+  signup(name, pass, pass2) {
+    name = name.trim();
+    if (!/^[a-zA-Z0-9_]{3,18}$/.test(name)) return "Username must be 3-18 chars (A-Z, 0-9, _).";
+    if (name.toLowerCase().startsWith("ghost_")) return "Names starting with ghost_ are reserved.";
+    if (pass.length < 4) return "Password must be at least 4 characters.";
+    if (pass !== pass2) return "Passwords do not match.";
+    const users = this.getUsers();
+    const exists = Object.keys(users).some(k => k.toLowerCase() === name.toLowerCase());
+    if (exists) return "That username is already taken.";
+    users[name] = { pass, colors: this.defaultColors(), created: Date.now() };
+    this.saveUsers(users);
+    this.user = { name, colors: users[name].colors };
+    this.isGhost = false;
+    return null;
+  },
+  login(name, pass) {
+    name = name.trim();
+    const users = this.getUsers();
+    const key = Object.keys(users).find(k => k.toLowerCase() === name.toLowerCase());
+    if (!key || users[key].pass !== pass) return "Invalid username or password.";
+    this.user = { name: key, colors: users[key].colors || this.defaultColors() };
+    this.isGhost = false;
+    return null;
+  },
+  ghost() {
+    this.user = { name: this.genGhostName(), colors: this.defaultColors() };
+    this.isGhost = true;
+  },
+  saveAvatar() {
+    if (this.isGhost || !this.user) return;
+    const users = this.getUsers();
+    if (users[this.user.name]) {
+      users[this.user.name].colors = this.user.colors;
+      this.saveUsers(users);
+    }
+  }
+};
+
+/* ---------- Instance & Services ---------- */
+class BFEvent {
+  constructor() { this._cbs = []; }
+  Connect(fn) { this._cbs.push(fn); return { Disconnect: () => { this._cbs = this._cbs.filter(c => c !== fn); } }; }
+  Fire(...args) { for (const fn of [...this._cbs]) { try { fn(...args); } catch (e) { outLog("Event error: " + e.message, "err"); } } }
+}
+
+class BFInstance {
+  constructor(className, props = {}) {
+    this.Id = props.Id || uid();
+    this.ClassName = className;
+    this.Name = props.Name || className;
+    this.Children = [];
+    this.Parent = null;
+    this.Touched = new BFEvent();
+    this.Activated = new BFEvent();
+    this.MouseButton1Click = new BFEvent();
+    this.Position = props.Position ? { ...props.Position } : Vector3(0, 2, 0);
+    this.Size = props.Size ? { ...props.Size } : Vector3(4, 1, 4);
+    this.Rotation = props.Rotation ? { ...props.Rotation } : Vector3(0, 0, 0);
+    this.Color = props.Color || (className === "SpawnLocation" ? "#a0aec0" : "#718096");
+    this.Transparency = props.Transparency ?? 0;
+    this.Anchored = props.Anchored ?? true;
+    this.CanCollide = props.CanCollide ?? true;
+    this.Material = props.Material || "Plastic";
+    this.Source = props.Source || (className === "Script" ? "// Write game script here\nprint('Hello from ' + script.Name);" : "");
+    this.Text = props.Text ?? (className === "TextLabel" ? "Label" : className === "TextButton" ? "Button" : "");
+    this.BgColor = props.BgColor || "#222222";
+    this.TextColor = props.TextColor || "#ffffff";
+    this.UIPos = props.UIPos || { x: 10, y: 10 };
+    this.UISize = props.UISize || { w: 120, h: 32 };
+    this.Frequency = props.Frequency ?? 440;
+    this.Volume = props.Volume ?? 0.2;
+    this.Brightness = props.Brightness ?? 1;
+    this.Range = props.Range ?? 16;
+    this.TeamColor = props.TeamColor || "#3182ce";
+    // Lighting defaults
+    if (className === "Lighting") {
+      this.SkyColor = props.SkyColor || "#74a4d8";
+      this.Ambient = props.Ambient || 0.7;
+      this.FogEnd = props.FogEnd || 220;
+      this.ClockTime = props.ClockTime || 14;
+      this.Gravity = props.Gravity || 32;
+    }
+    this._dom = null;
+  }
+  SetParent(p) {
+    if (this.Parent) this.Parent.Children = this.Parent.Children.filter(c => c !== this);
+    this.Parent = p || null;
+    if (p) p.Children.push(this);
+  }
+  FindFirstChild(name) { return this.Children.find(c => c.Name === name) || null; }
+  GetChildren() { return [...this.Children]; }
+  GetDescendants() {
+    const out = [];
+    for (const c of this.Children) { out.push(c); out.push(...c.GetDescendants()); }
+    return out;
+  }
+  Destroy() {
+    if (this._dom) { this._dom.remove(); this._dom = null; }
+    for (const c of [...this.Children]) c.Destroy();
+    this.SetParent(null);
+  }
+  Clone() {
+    const data = this.serialize();
+    data.Id = uid();
+    const copy = BFInstance.deserialize(data);
+    return copy;
+  }
+  Play() {
+    if (this.ClassName === "Sound") AudioEngine.playTone(this.Frequency, 0.25, this.Volume, "triangle");
+  }
+  serialize() {
+    return {
+      Id: this.Id, ClassName: this.ClassName, Name: this.Name,
+      Position: this.Position, Size: this.Size, Rotation: this.Rotation,
+      Color: this.Color, Transparency: this.Transparency,
+      Anchored: this.Anchored, CanCollide: this.CanCollide, Material: this.Material,
+      Source: this.Source, Text: this.Text, BgColor: this.BgColor, TextColor: this.TextColor,
+      UIPos: this.UIPos, UISize: this.UISize, Frequency: this.Frequency, Volume: this.Volume,
+      Brightness: this.Brightness, Range: this.Range, TeamColor: this.TeamColor,
+      SkyColor: this.SkyColor, Ambient: this.Ambient, FogEnd: this.FogEnd,
+      ClockTime: this.ClockTime, Gravity: this.Gravity,
+      Children: this.Children.map(c => c.serialize())
+    };
+  }
+  static deserialize(d) {
+    const inst = new BFInstance(d.ClassName, d);
+    if (Array.isArray(d.Children)) {
+      for (const ch of d.Children) {
+        const ci = BFInstance.deserialize(ch);
+        ci.SetParent(inst);
+      }
+    }
+    return inst;
+  }
+}
+
+/* ---------- Global DataModel & Services ---------- */
+let Game = null;
+function initEmptyGame() {
+  Game = {
+    Workspace: new BFInstance("Workspace", { Name: "Workspace" }),
+    Players: new BFInstance("Players", { Name: "Players" }),
+    Lighting: new BFInstance("Lighting", { Name: "Lighting" }),
+    ServerScriptService: new BFInstance("ServerScriptService", { Name: "ServerScriptService" }),
+    StarterGui: new BFInstance("StarterGui", { Name: "StarterGui" }),
+    StarterPack: new BFInstance("StarterPack", { Name: "StarterPack" }),
+    SoundService: new BFInstance("SoundService", { Name: "SoundService" }),
+    Teams: new BFInstance("Teams", { Name: "Teams" }),
+    TweenService: new BFInstance("TweenService", { Name: "TweenService" }),
+    Debris: new BFInstance("Debris", { Name: "Debris" }),
+    ChatService: new BFInstance("ChatService", { Name: "ChatService" }),
+    DataStoreService: new BFInstance("DataStoreService", { Name: "DataStoreService" }),
+    GetService(n) { return this[n] || null; }
+  };
+
+  // Service helpers
+  Game.TweenService.Create = (obj, durationSec, props) => ({
+    Play() {
+      const start = {};
+      for (const k in props) start[k] = obj[k];
+      const t0 = performance.now();
+      const step = () => {
+        const a = clamp((performance.now() - t0) / (durationSec * 1000), 0, 1);
+        for (const k in props) {
+          if (typeof props[k] === "number") obj[k] = start[k] + (props[k] - start[k]) * a;
+          else if (props[k] && typeof props[k].x === "number") {
+            obj[k] = {
+              x: start[k].x + (props[k].x - start[k].x) * a,
+              y: start[k].y + (props[k].y - start[k].y) * a,
+              z: start[k].z + (props[k].z - start[k].z) * a
+            };
+          } else if (a >= 1) obj[k] = props[k];
+        }
+        if (a < 1) requestAnimationFrame(step);
+      };
+      step();
+    }
+  });
+  Game.Debris.AddItem = (inst, sec) => setTimeout(() => { if (inst && inst.Destroy) inst.Destroy(); }, sec * 1000);
+  Game.ChatService.SystemMessage = (txt) => Net.addChat("SYSTEM", txt, true);
+  Game.DataStoreService.GetDataStore = (storeName) => ({
+    GetAsync(k) {
+      const all = JSON.parse(localStorage.getItem(LS_DATASTORE) || "{}");
+      return (all[storeName] || {})[k];
+    },
+    SetAsync(k, v) {
+      const all = JSON.parse(localStorage.getItem(LS_DATASTORE) || "{}");
+      all[storeName] = all[storeName] || {};
+      all[storeName][k] = v;
+      localStorage.setItem(LS_DATASTORE, JSON.stringify(all));
+    }
+  });
+}
+
+function loadDefaultWorld() {
+  initEmptyGame();
+  const base = new BFInstance("Part", { Name: "Baseplate", Position: Vector3(0, -0.5, 0), Size: Vector3(80, 1, 80), Color: "#4f7a44", Anchored: true });
+  base.SetParent(Game.Workspace);
+  const spawn = new BFInstance("SpawnLocation", { Name: "SpawnLocation", Position: Vector3(0, 0.5, 0), Size: Vector3(6, 1, 6), Color: "#a0aec0" });
+  spawn.SetParent(Game.Workspace);
+  const p1 = new BFInstance("Part", { Name: "RedPlatform", Position: Vector3(0, 3, -12), Size: Vector3(8, 1, 8), Color: "#e53e3e" });
+  p1.SetParent(Game.Workspace);
+  const p2 = new BFInstance("Part", { Name: "GoldBlock", Position: Vector3(0, 6, -24), Size: Vector3(6, 1, 6), Color: "#ecc94b" });
+  p2.SetParent(Game.Workspace);
+  const tool = new BFInstance("Tool", { Name: "SpeedCoil", Color: "#38b2ac" });
+  tool.SetParent(Game.StarterPack);
+  const s = new BFInstance("Script", {
+    Name: "WelcomeScript",
+    Source: `// Direct script access (no FilteringEnabled)
+print("WelcomeScript started!");
+ChatService.SystemMessage("Touch the GoldBlock to jump high!");
+const gold = workspace.FindFirstChild("GoldBlock");
+if (gold) {
+  gold.Touched.Connect(() => {
+    player.JumpPower = 26;
+    player.WalkSpeed = 24;
+    ChatService.SystemMessage(player.Name + " got Super Boost!");
+  });
+}`
+  });
+  s.SetParent(Game.ServerScriptService);
+}
+
+function serializeWorld() {
+  return {
+    Workspace: Game.Workspace.serialize(),
+    Lighting: Game.Lighting.serialize(),
+    ServerScriptService: Game.ServerScriptService.serialize(),
+    StarterGui: Game.StarterGui.serialize(),
+    StarterPack: Game.StarterPack.serialize(),
+    SoundService: Game.SoundService.serialize(),
+    Teams: Game.Teams.serialize()
+  };
+}
+function loadWorldData(data) {
+  initEmptyGame();
+  if (data.Workspace) Game.Workspace = BFInstance.deserialize(data.Workspace);
+  if (data.Lighting) Game.Lighting = BFInstance.deserialize(data.Lighting);
+  if (data.ServerScriptService) Game.ServerScriptService = BFInstance.deserialize(data.ServerScriptService);
+  if (data.StarterGui) Game.StarterGui = BFInstance.deserialize(data.StarterGui);
+  if (data.StarterPack) Game.StarterPack = BFInstance.deserialize(data.StarterPack);
+  if (data.SoundService) Game.SoundService = BFInstance.deserialize(data.SoundService);
+  if (data.Teams) Game.Teams = BFInstance.deserialize(data.Teams);
+  UI.renderExplorer();
+}
+
+/* ---------- Built-in & Published Games ---------- */
+function getGamesCatalog() {
+  const builtin = [
+    {
+      id: "builtin_obby", title: "Classic Tower Obby", author: "Blockforge",
+      desc: "Jump across neon platforms to reach the top.",
+      world: (() => {
+        loadDefaultWorld();
+        for (let i = 0; i < 6; i++) {
+          const st = new BFInstance("Part", {
+            Name: "Step_" + (i + 1),
+            Position: Vector3((i % 2 === 0 ? -4 : 4), 2 + i * 2.5, -10 - i * 8),
+            Size: Vector3(5, 1, 5),
+            Color: PALETTE[5 + i * 2]
+          });
+          st.SetParent(Game.Workspace);
+        }
+        return serializeWorld();
+      })()
+    },
+    {
+      id: "builtin_sandbox", title: "Empty Baseplate", author: "Blockforge",
+      desc: "Clean baseplate ready for building.",
+      world: (() => { loadDefaultWorld(); return serializeWorld(); })()
+    }
+  ];
+  let userGames = [];
+  try { userGames = JSON.parse(localStorage.getItem(LS_GAMES) || "[]"); } catch {}
+  return [...userGames, ...builtin];
+}
+
+/* ---------- Runtime Player State ---------- */
+const LocalPlayer = {
+  Name: "Player",
+  Position: Vector3(0, 4, 0),
+  Velocity: Vector3(0, 0, 0),
+  Yaw: 0,
+  Health: 100,
+  MaxHealth: 100,
+  WalkSpeed: 16,
+  JumpPower: 18,
+  OnGround: false,
+  Backpack: [],
+  Equipped: null,
+  Colors: Auth.defaultColors(),
+  reset() {
+    const sp = Game.Workspace.GetDescendants().find(d => d.ClassName === "SpawnLocation");
+    this.Position = sp ? Vector3(sp.Position.x, sp.Position.y + 4, sp.Position.z) : Vector3(0, 4, 0);
+    this.Velocity = Vector3(0, 0, 0);
+    this.Health = this.MaxHealth;
+    this.WalkSpeed = 16;
+    this.JumpPower = 18;
+    this.Backpack = Game.StarterPack.Children.filter(c => c.ClassName === "Tool").map(t => t.Clone());
+    this.Equipped = this.Backpack[0] || null;
+    this.Name = Auth.user ? Auth.user.name : "Player";
+    this.Colors = Auth.user ? { ...Auth.user.colors } : Auth.defaultColors();
+    UI.renderHUD();
+  }
+};
+
+/* ---------- Networking (BroadcastChannel + Optional WebSocket) ---------- */
+const Net = {
+  ws: null,
+  bc: null,
+  peers: {}, // name -> { pos, yaw, colors, lastSeen }
+  init(wsUrl) {
+    if (this.bc) this.bc.close();
+    this.bc = new BroadcastChannel("blockforge_net_v1");
+    this.bc.onmessage = (e) => this.onMsg(e.data);
+    if (wsUrl && (wsUrl.startsWith("ws://") || wsUrl.startsWith("wss://"))) {
+      try {
+        this.ws = new WebSocket(wsUrl);
+        this.ws.onopen = () => outLog("Connected to multiplayer server: " + wsUrl);
+        this.ws.onmessage = (ev) => { try { this.onMsg(JSON.parse(ev.data)); } catch {} };
+        this.ws.onerror = () => outLog("WebSocket error — falling back to local tabs.", "warn");
+      } catch (e) { outLog("WS failed: " + e.message, "warn"); }
+    }
+    setInterval(() => {
+      if (AppState.mode === "play" && Auth.user) {
+        this.send({ type: "pos", name: Auth.user.name, pos: LocalPlayer.Position, yaw: LocalPlayer.Yaw, colors: LocalPlayer.Colors });
+      }
+      const now = Date.now();
+      for (const k in this.peers) { if (now - this.peers[k].lastSeen > 5000) delete this.peers[k]; }
+      if (AppState.mode === "play") UI.renderPlayerList();
+    }, 100);
+  },
+  send(msg) {
+    if (this.bc) this.bc.postMessage(msg);
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg));
+  },
+  onMsg(msg) {
+    if (!msg || !Auth.user) return;
+    if (msg.type === "pos" && msg.name !== Auth.user.name) {
+      this.peers[msg.name] = { pos: msg.pos, yaw: msg.yaw, colors: msg.colors || Auth.defaultColors(), lastSeen: Date.now() };
+    } else if (msg.type === "chat") {
+      this.addChat(msg.name, msg.text, msg.sys, false);
+    } else if (msg.type === "leave" && msg.name) {
+      delete this.peers[msg.name];
+    }
+  },
+  addChat(name, text, sys = false, broadcast = true) {
+    const log = document.getElementById("chat-log");
+    if (log) {
+      const div = document.createElement("div");
+      div.style.color = sys ? "#f6e05e" : "#ffffff";
+      div.innerHTML = sys ? `<i>${text}</i>` : `<b style="color:#63b3ed;">${name}:</b> ${text.replace(/</g, "&lt;")}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+    if (broadcast) this.send({ type: "chat", name, text, sys });
+  }
+};
+
+/* ---------- Script Runner ---------- */
+let activeTimers = [];
+function runAllScripts() {
+  stopScripts();
+  const scripts = [];
+  for (const s of [Game.ServerScriptService, Game.Workspace]) {
+    s.GetDescendants().forEach(d => { if (d.ClassName === "Script") scripts.push(d); });
+  }
+  scripts.forEach(sc => runSingleScript(sc));
+}
+function runSingleScript(sc) {
+  const InstanceAPI = { new: (cls, parent) => { const i = new BFInstance(cls); if (parent) i.SetParent(parent); return i; } };
+  const wait = (sec) => new Promise(res => { const t = setTimeout(res, (sec || 0) * 1000); activeTimers.push(t); });
+  try {
+    const fn = new Function(
+      "script", "game", "workspace", "Players", "Lighting", "ServerScriptService",
+      "StarterGui", "StarterPack", "SoundService", "Teams", "TweenService", "Debris",
+      "ChatService", "DataStoreService", "Instance", "Vector3", "player", "wait", "print",
+      `"use strict"; return (async () => { ${sc.Source} })();`
+    );
+    fn(
+      sc, Game, Game.Workspace, Game.Players, Game.Lighting, Game.ServerScriptService,
+      Game.StarterGui, Game.StarterPack, Game.SoundService, Game.Teams, Game.TweenService, Game.Debris,
+      Game.ChatService, Game.DataStoreService, InstanceAPI, Vector3, LocalPlayer, wait,
+      (...a) => outLog(a.join(" "))
+    ).catch(e => outLog(`[${sc.Name}] ${e.message}`, "err"));
+  } catch (e) {
+    outLog(`[${sc.Name}] SyntaxError: ${e.message}`, "err");
+  }
+}
+function stopScripts() {
+  activeTimers.forEach(t => clearTimeout(t));
+  activeTimers = [];
+}
+
+/* ---------- 3D Canvas Renderer & Gizmos ---------- */
+const AppState = {
+  mode: "studio", // "studio" | "play"
+  tool: "select", // select | move | scale | rotate
+  selected: null,
+  camYaw: 0.65,
+  camPitch: 0.42,
+  camDist: 28,
+  camTarget: Vector3(0, 2, 0),
+  keys: {},
+  joy: { x: 0, y: 0 },
+  savedSnapshot: null,
+  gizmoHandles: []
+};
+
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  const wrap = document.getElementById("viewport-wrap");
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+window.addEventListener("resize", resizeCanvas);
+
+function project(p) {
+  const cy = Math.cos(AppState.camYaw), sy = Math.sin(AppState.camYaw);
+  const cp = Math.cos(AppState.camPitch), sp = Math.sin(AppState.camPitch);
+  const camX = AppState.camTarget.x + Math.sin(AppState.camYaw) * cp * AppState.camDist;
+  const camY = AppState.camTarget.y + sp * AppState.camDist;
+  const camZ = AppState.camTarget.z + Math.cos(AppState.camYaw) * cp * AppState.camDist;
+
+  let dx = p.x - camX, dy = p.y - camY, dz = p.z - camZ;
+  // Rotate around Y
+  let rx = dx * cy - dz * sy;
+  let rz = dx * sy + dz * cy;
+  // Rotate around X
+  let ry = dy * cp + rz * sp;
+  let rz2 = -dy * sp + rz * cp;
+
+  const z = -rz2;
+  if (z <= 0.2) return null;
+  const fov = Math.min(canvas.width, canvas.height) * 0.95;
+  return { x: canvas.width / 2 + (rx * fov) / z, y: canvas.height / 2 - (ry * fov) / z, z };
+}
+
+function drawBox(pos, size, color, opts = {}) {
+  if (opts.transparency >= 1) return;
+  const hx = size.x / 2, hy = size.y / 2, hz = size.z / 2;
+  const corners = [
+    Vector3(pos.x - hx, pos.y - hy, pos.z - hz),
+    Vector3(pos.x + hx, pos.y - hy, pos.z - hz),
+    Vector3(pos.x + hx, pos.y + hy, pos.z - hz),
+    Vector3(pos.x - hx, pos.y + hy, pos.z - hz),
+    Vector3(pos.x - hx, pos.y - hy, pos.z + hz),
+    Vector3(pos.x + hx, pos.y - hy, pos.z + hz),
+    Vector3(pos.x + hx, pos.y + hy, pos.z + hz),
+    Vector3(pos.x - hx, pos.y + hy, pos.z + hz)
+  ];
+  const proj = corners.map(project);
+  if (proj.some(p => !p)) return;
+  const faces = [
+    { idx: [0,1,2,3], shade: 0.78 }, // back
+    { idx: [4,5,6,7], shade: 0.92 }, // front
+    { idx: [3,2,6,7], shade: 1.08 }, // top
+    { idx: [0,1,5,4], shade: 0.60 }, // bottom
+    { idx: [0,4,7,3], shade: 0.84 }, // left
+    { idx: [1,5,6,2], shade: 0.88 }  // right
+  ];
+  const alpha = 1 - clamp(opts.transparency || 0, 0, 1);
+  return faces.map(f => {
+    const pts = f.idx.map(i => proj[i]);
+    const depth = pts.reduce((a, p) => a + p.z, 0) / 4;
+    return {
+      depth,
+      draw: () => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = shadeColor(color, f.shade * (Game.Lighting.Ambient || 0.9));
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = opts.selected ? "#5aa9ff" : "rgba(0,0,0,0.32)";
+        ctx.lineWidth = opts.selected ? 2 : 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    };
+  });
+}
+
+function drawCharacter(pos, colors, label) {
+  const out = [];
+  const add = (ox, oy, oz, sx, sy, sz, col) => {
+    const f = drawBox(Vector3(pos.x + ox, pos.y + oy, pos.z + oz), Vector3(sx, sy, sz), col);
+    if (f) out.push(...f);
+  };
+  add(-0.5, 1.0, 0, 0.95, 2, 0.95, colors["Left Leg"] || "#48bb78");
+  add(0.5, 1.0, 0, 0.95, 2, 0.95, colors["Right Leg"] || "#48bb78");
+  add(0, 3.0, 0, 2, 2, 1, colors["Torso"] || "#3182ce");
+  add(-1.5, 3.0, 0, 0.95, 2, 0.95, colors["Left Arm"] || "#ecc94b");
+  add(1.5, 3.0, 0, 0.95, 2, 0.95, colors["Right Arm"] || "#ecc94b");
+  add(0, 4.6, 0, 1.2, 1.2, 1.2, colors["Head"] || "#ecc94b");
+  const headP = project(Vector3(pos.x, pos.y + 5.8, pos.z));
+  if (headP && label) {
+    out.push({
+      depth: headP.z - 0.1,
+      draw: () => {
+        ctx.save();
+        ctx.font = "bold 11px Arial";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        const w = ctx.measureText(label).width + 8;
+        ctx.fillRect(headP.x - w/2, headP.y - 12, w, 15);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(label, headP.x, headP.y);
+        ctx.restore();
+      }
+    });
+  }
+  return out;
+}
+
+function drawGizmo(obj) {
+  AppState.gizmoHandles = [];
+  if (!obj || AppState.mode !== "studio" || !["move","scale","rotate"].includes(AppState.tool)) return;
+  const o = project(obj.Position);
+  if (!o) return;
+  const len = 5;
+  const axes = [
+    { axis: "x", end: Vector3(obj.Position.x + len, obj.Position.y, obj.Position.z), col: "#ff4444" },
+    { axis: "y", end: Vector3(obj.Position.x, obj.Position.y + len, obj.Position.z), col: "#44ff44" },
+    { axis: "z", end: Vector3(obj.Position.x, obj.Position.y, obj.Position.z + len), col: "#4488ff" }
+  ];
+  axes.forEach(a => {
+    const p = project(a.end);
+    if (!p) return;
+    ctx.strokeStyle = a.col;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ctx.fillStyle = a.col;
+    ctx.fillRect(p.x - 8, p.y - 8, 16, 16);
+    AppState.gizmoHandles.push({ axis: a.axis, x: p.x, y: p.y, r: 16 });
+  });
+}
+
+/* ---------- Physics & Render Loop ---------- */
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (AppState.mode === "play") {
+    let moveX = AppState.joy.x, moveZ = -AppState.joy.y;
+    if (AppState.keys["KeyW"] || AppState.keys["ArrowUp"]) moveZ += 1;
+    if (AppState.keys["KeyS"] || AppState.keys["ArrowDown"]) moveZ -= 1;
+    if (AppState.keys["KeyA"] || AppState.keys["ArrowLeft"]) moveX -= 1;
+    if (AppState.keys["KeyD"] || AppState.keys["ArrowRight"]) moveX += 1;
+
+    const mag = Math.hypot(moveX, moveZ);
+    if (mag > 1) { moveX /= mag; moveZ /= mag; }
+    const sy = Math.sin(AppState.camYaw), cy = Math.cos(AppState.camYaw);
+    const vx = (moveX * cy - moveZ * sy) * LocalPlayer.WalkSpeed;
+    const vz = (-moveX * sy - moveZ * cy) * LocalPlayer.WalkSpeed;
+    LocalPlayer.Position.x += vx * dt;
+    LocalPlayer.Position.z += vz * dt;
+
+    LocalPlayer.Velocity.y -= (Game.Lighting.Gravity || 32) * dt;
+    LocalPlayer.Position.y += LocalPlayer.Velocity.y * dt;
+    LocalPlayer.OnGround = false;
+
+    const parts = Game.Workspace.GetDescendants().filter(d => (d.ClassName === "Part" || d.ClassName === "SpawnLocation"));
+    for (const p of parts) {
+      if (!p.CanCollide) continue;
+      const hx = p.Size.x / 2 + 0.9, hz = p.Size.z / 2 + 0.9;
+      if (Math.abs(LocalPlayer.Position.x - p.Position.x) <= hx && Math.abs(LocalPlayer.Position.z - p.Position.z) <= hz) {
+        const top = p.Position.y + p.Size.y / 2;
+        if (LocalPlayer.Position.y <= top && LocalPlayer.Position.y >= top - 2.2 && LocalPlayer.Velocity.y <= 0) {
+          LocalPlayer.Position.y = top;
+          LocalPlayer.Velocity.y = 0;
+          LocalPlayer.OnGround = true;
+          p.Touched.Fire(LocalPlayer);
+        }
+      }
+    }
+    if (LocalPlayer.Position.y < -40) LocalPlayer.reset();
+    AppState.camTarget = Vector3(LocalPlayer.Position.x, LocalPlayer.Position.y + 3.2, LocalPlayer.Position.z);
+  }
+
+  // Render
+  ctx.fillStyle = Game.Lighting.SkyColor || "#74a4d8";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const drawList = [];
+  const allParts = Game.Workspace.GetDescendants().filter(d => d.ClassName === "Part" || d.ClassName === "SpawnLocation");
+  for (const p of allParts) {
+    const f = drawBox(p.Position, p.Size, p.Color, { transparency: p.Transparency, selected: p === AppState.selected });
+    if (f) drawList.push(...f);
+  }
+  if (AppState.mode === "play") {
+    drawList.push(...drawCharacter(LocalPlayer.Position, LocalPlayer.Colors, LocalPlayer.Name));
+    for (const [n, peer] of Object.entries(Net.peers)) {
+      drawList.push(...drawCharacter(peer.pos, peer.colors, n));
+    }
+  }
+  drawList.sort((a, b) => b.depth - a.depth);
+  for (const item of drawList) item.draw();
+
+  if (AppState.mode === "studio" && AppState.selected && AppState.selected.Position) {
+    drawGizmo(AppState.selected);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Pointer / Touch Controls (Orbit, Zoom, Gizmo Drag) ---------- */
+let dragging = false, dragAxis = null, lastPtr = { x: 0, y: 0 };
+canvas.addEventListener("pointerdown", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  lastPtr = { x, y };
+  if (AppState.mode === "studio" && AppState.selected) {
+    for (const h of AppState.gizmoHandles) {
+      if (Math.hypot(x - h.x, y - h.y) <= h.r) {
+        dragAxis = h.axis; dragging = true; return;
+      }
+    }
+  }
+  dragging = true; dragAxis = null;
+});
+window.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const dx = x - lastPtr.x, dy = y - lastPtr.y;
+  lastPtr = { x, y };
+
+  if (dragAxis && AppState.selected) {
+    const step = (dx - dy) * 0.08;
+    if (AppState.tool === "move") AppState.selected.Position[dragAxis] = +(AppState.selected.Position[dragAxis] + step).toFixed(2);
+    else if (AppState.tool === "scale") AppState.selected.Size[dragAxis] = Math.max(0.5, +(AppState.selected.Size[dragAxis] + step).toFixed(2));
+    else if (AppState.tool === "rotate") AppState.selected.Rotation[dragAxis] = Math.round(AppState.selected.Rotation[dragAxis] + step * 10);
+    UI.renderProps();
+  } else {
+    AppState.camYaw -= dx * 0.008;
+    AppState.camPitch = clamp(AppState.camPitch + dy * 0.006, -1.2, 1.35);
+  }
+});
+window.addEventListener("pointerup", () => { dragging = false; dragAxis = null; });
+canvas.addEventListener("wheel", (e) => {
+  AppState.camDist = clamp(AppState.camDist + e.deltaY * 0.03, 6, 120);
+});
+
+window.addEventListener("keydown", (e) => {
+  AppState.keys[e.code] = true;
+  if (e.code === "Space" && AppState.mode === "play" && LocalPlayer.OnGround && document.activeElement.tagName !== "INPUT") {
+    LocalPlayer.Velocity.y = LocalPlayer.JumpPower;
+    AudioEngine.playTone(320, 0.08, 0.08, "sine");
+  }
+});
+window.addEventListener("keyup", (e) => { AppState.keys[e.code] = false; });
+
+/* Mobile Joystick & Buttons */
+const joyBase = document.getElementById("joy-base");
+const joyKnob = document.getElementById("joy-knob");
+let joyActive = false;
+function updateJoy(e) {
+  const r = joyBase.getBoundingClientRect();
+  const dx = clamp((e.clientX - (r.left + r.width/2)) / 36, -1, 1);
+  const dy = clamp((e.clientY - (r.top + r.height/2)) / 36, -1, 1);
+  AppState.joy = { x: dx, y: dy };
+  joyKnob.style.left = (32 + dx * 28) + "px";
+  joyKnob.style.top = (32 + dy * 28) + "px";
+}
+joyBase.addEventListener("pointerdown", (e) => { joyActive = true; joyBase.setPointerCapture(e.pointerId); updateJoy(e); });
+joyBase.addEventListener("pointermove", (e) => { if (joyActive) updateJoy(e); });
+joyBase.addEventListener("pointerup", () => { joyActive = false; AppState.joy = { x: 0, y: 0 }; joyKnob.style.left = "32px"; joyKnob.style.top = "32px"; });
+document.getElementById("btn-jump").addEventListener("pointerdown", () => {
+  if (AppState.mode === "play" && LocalPlayer.OnGround) LocalPlayer.Velocity.y = LocalPlayer.JumpPower;
+});
+document.getElementById("btn-use").addEventListener("pointerdown", () => {
+  if (LocalPlayer.Equipped) LocalPlayer.Equipped.Activated.Fire(LocalPlayer);
+});
+
+/* ---------- UI Manager ---------- */
+const UI = {
+  selectedAvatarPart: "Torso",
+  showView(v) {
+    ["view-games", "view-avatar", "view-script", "view-publish"].forEach(id => document.getElementById(id).classList.add("hidden"));
+    if (v === "games") { this.renderGames(); document.getElementById("view-games").classList.remove("hidden"); }
+    else if (v === "avatar") { this.renderAvatar(); document.getElementById("view-avatar").classList.remove("hidden"); }
+    else if (v === "script") { document.getElementById("view-script").classList.remove("hidden"); }
+    else if (v === "publish") {
+      document.getElementById("publish-ghost-note").classList.toggle("hidden", !Auth.isGhost);
+      document.getElementById("pub-submit").disabled = Auth.isGhost;
+      document.getElementById("view-publish").classList.remove("hidden");
+    }
+  },
+  renderExplorer() {
+    const tree = document.getElementById("explorer-tree");
+    tree.innerHTML = "";
+    const services = [
+      Game.Workspace, Game.Players, Game.Lighting, Game.ServerScriptService,
+      Game.StarterGui, Game.StarterPack, Game.SoundService, Game.Teams,
+      Game.TweenService, Game.Debris, Game.ChatService, Game.DataStoreService
+    ];
+    const renderNode = (node, depth) => {
+      const row = document.createElement("div");
+      row.className = "tree-item" + (node === AppState.selected ? " selected" : "");
+      const iconCol = node.ClassName === "Script" ? "#f6e05e" : node.ClassName === "Part" ? (node.Color || "#888") : "#5aa9ff";
+      row.innerHTML = `<span class="tree-indent" style="width:${depth*10}px"></span><span class="tree-icon" style="background:${iconCol}"></span><span>${node.Name}</span>`;
+      row.onclick = () => { AppState.selected = node; this.renderExplorer(); this.renderProps(); };
+      row.ondblclick = () => { if (node.ClassName === "Script") this.openScriptEditor(node); };
+      tree.appendChild(row);
+      node.Children.forEach(c => renderNode(c, depth + 1));
+    };
+    services.forEach(s => renderNode(s, 0));
+  },
+  renderProps() {
+    const body = document.getElementById("props-body");
+    const cls = document.getElementById("prop-class");
+    const o = AppState.selected;
+    if (!o) { body.innerHTML = "Select an object."; cls.textContent = ""; return; }
+    cls.textContent = o.ClassName;
+    body.innerHTML = "";
+    const addText = (lbl, key, type = "text") => {
+      const r = document.createElement("div"); r.className = "prop-row";
+      r.innerHTML = `<label>${lbl}</label><input type="${type}" value="${o[key] ?? ""}">`;
+      r.querySelector("input").onchange = (e) => {
+        o[key] = type === "number" ? +e.target.value : e.target.value;
+        this.renderExplorer();
+      };
+      body.appendChild(r);
+    };
+    const addBool = (lbl, key) => {
+      const r = document.createElement("div"); r.className = "prop-row";
+      r.innerHTML = `<label>${lbl}</label><input type="checkbox" ${o[key] ? "checked" : ""}>`;
+      r.querySelector("input").onchange = (e) => { o[key] = e.target.checked; };
+      body.appendChild(r);
+    };
+    const addVec = (lbl, key) => {
+      const r = document.createElement("div"); r.className = "prop-row";
+      r.innerHTML = `<label>${lbl}</label><div class="prop-vec">
+        <input type="number" step="0.5" value="${o[key].x}">
+        <input type="number" step="0.5" value="${o[key].y}">
+        <input type="number" step="0.5" value="${o[key].z}">
+      </div>`;
+      const ins = r.querySelectorAll("input");
+      ["x","y","z"].forEach((ax, i) => ins[i].onchange = (e) => { o[key][ax] = +e.target.value; });
+      body.appendChild(r);
+    };
+
+    addText("Name", "Name");
+    if (o.ClassName === "Part" || o.ClassName === "SpawnLocation") {
+      addVec("Position", "Position");
+      addVec("Size", "Size");
+      addVec("Rotation", "Rotation");
+      addText("Color", "Color", "color");
+      addText("Transparency", "Transparency", "number");
+      addBool("Anchored", "Anchored");
+      addBool("CanCollide", "CanCollide");
+    } else if (o.ClassName === "Lighting") {
+      addText("SkyColor", "SkyColor", "color");
+      addText("Ambient", "Ambient", "number");
+      addText("Gravity", "Gravity", "number");
+      addText("ClockTime", "ClockTime", "number");
+    } else if (o.ClassName === "Script") {
+      const b = document.createElement("button");
+      b.className = "primary"; b.style.width = "100%"; b.textContent = "Edit Script Code";
+      b.onclick = () => this.openScriptEditor(o);
+      body.appendChild(b);
+    } else if (o.ClassName === "TextLabel" || o.ClassName === "TextButton") {
+      addText("Text", "Text");
+      addText("BgColor", "BgColor", "color");
+      addText("TextColor", "TextColor", "color");
+    } else if (o.ClassName === "Sound") {
+      addText("Frequency", "Frequency", "number");
+      addText("Volume", "Volume", "number");
+    }
+  },
+  openScriptEditor(sc) {
+    AppState.selected = sc;
+    document.getElementById("script-editor-title").textContent = "Script: " + sc.Name;
+    document.getElementById("script-code").value = sc.Source;
+    this.showView("script");
+  },
+  renderHUD() {
+    document.getElementById("hp-bar").style.width = clamp((LocalPlayer.Health / LocalPlayer.MaxHealth) * 100, 0, 100) + "%";
+    document.getElementById("hp-text").textContent = `${Math.round(LocalPlayer.Health)} / ${LocalPlayer.MaxHealth}`;
+    const hb = document.getElementById("hotbar");
+    hb.innerHTML = "";
+    LocalPlayer.Backpack.forEach(t => {
+      const s = document.createElement("div");
+      s.className = "slot" + (LocalPlayer.Equipped === t ? " equipped" : "");
+      s.textContent = t.Name;
+      s.onclick = () => { LocalPlayer.Equipped = LocalPlayer.Equipped === t ? null : t; this.renderHUD(); };
+      hb.appendChild(s);
+    });
+  },
+  renderPlayerList() {
+    const box = document.getElementById("playerlist-rows");
+    const names = [Auth.user.name, ...Object.keys(Net.peers)];
+    box.innerHTML = names.map(n => `<div class="pl-row"><span>${n}</span><span style="color:#68d391;">●</span></div>`).join("");
+  },
+  renderGames() {
+    const grid = document.getElementById("games-grid");
+    grid.innerHTML = "";
+    getGamesCatalog().forEach(g => {
+      const c = document.createElement("div"); c.className = "game-card";
+      c.innerHTML = `<div class="game-thumb">${g.title}</div><div><b>${g.title}</b></div><div style="color:#aaa;font-size:11px;">by ${g.author}</div><div style="font-size:11px;">${g.desc}</div>`;
+      const row = document.createElement("div"); row.style.display = "flex"; row.style.gap = "4px";
+      const playBtn = document.createElement("button"); playBtn.className = "primary"; playBtn.style.flex = "1"; playBtn.textContent = "Play";
+      playBtn.onclick = () => { loadWorldData(g.world); this.showView("studio"); startPlay(); };
+      const editBtn = document.createElement("button"); editBtn.textContent = "Edit";
+      editBtn.onclick = () => { loadWorldData(g.world); this.showView("studio"); };
+      row.appendChild(playBtn); row.appendChild(editBtn);
+      c.appendChild(row);
+      grid.appendChild(c);
+    });
+  },
+  renderAvatar() {
+    document.getElementById("avatar-ghost-note").classList.toggle("hidden", !Auth.isGhost);
+    const parts = ["Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"];
+    const pDiv = document.getElementById("avatar-parts");
+    pDiv.innerHTML = "";
+    parts.forEach(p => {
+      const b = document.createElement("button");
+      b.style.display = "flex"; b.style.justifyContent = "space-between";
+      b.innerHTML = `<span>${p}</span><span style="width:14px;height:14px;background:${Auth.user.colors[p]};border:1px solid #000;"></span>`;
+      b.onclick = () => { this.selectedAvatarPart = p; document.getElementById("avatar-selected-part").textContent = p; };
+      pDiv.appendChild(b);
+    });
+    const pal = document.getElementById("avatar-palette");
+    pal.innerHTML = "";
+    PALETTE.forEach(col => {
+      const sw = document.createElement("div");
+      sw.className = "swatch"; sw.style.background = col;
+      sw.onclick = () => {
+        if (Auth.isGhost) return;
+        Auth.user.colors[this.selectedAvatarPart] = col;
+        Auth.saveAvatar();
+        this.renderAvatar();
+      };
+      pal.appendChild(sw);
+    });
+  },
+  renderStarterGui() {
+    const root = document.getElementById("player-gui");
+    root.innerHTML = "";
+    Game.StarterGui.GetDescendants().forEach(el => {
+      if (el.ClassName === "TextLabel" || el.ClassName === "TextButton") {
+        const d = document.createElement(el.ClassName === "TextButton" ? "button" : "div");
+        d.textContent = el.Text;
+        d.style.position = "absolute";
+        d.style.left = (el.UIPos?.x || 10) + "px";
+        d.style.top = (el.UIPos?.y || 10) + "px";
+        d.style.width = (el.UISize?.w || 120) + "px";
+        d.style.height = (el.UISize?.h || 32) + "px";
+        d.style.background = el.BgColor || "#222";
+        d.style.color = el.TextColor || "#fff";
+        d.style.display = "flex"; d.style.alignItems = "center"; d.style.justifyContent = "center";
+        if (el.ClassName === "TextButton") d.onclick = () => el.MouseButton1Click.Fire(LocalPlayer);
+        root.appendChild(d);
+      }
+    });
+  }
+};
+
+/* ---------- Mode Switching ---------- */
+function startPlay() {
+  AppState.savedSnapshot = serializeWorld();
+  AppState.mode = "play";
+  LocalPlayer.reset();
+  UI.renderStarterGui();
+  UI.renderPlayerList();
+  document.getElementById("studio-tools").classList.add("hidden");
+  document.getElementById("nav-play").classList.add("hidden");
+  document.getElementById("nav-stop").classList.remove("hidden");
+  document.getElementById("chat-box").classList.remove("hidden");
+  document.getElementById("playerlist-box").classList.remove("hidden");
+  document.getElementById("hud-bottom").classList.remove("hidden");
+  document.getElementById("mobile-controls").classList.remove("hidden");
+  runAllScripts();
+}
+function stopPlay() {
+  stopScripts();
+  AppState.mode = "studio";
+  if (AppState.savedSnapshot) loadWorldData(AppState.savedSnapshot);
+  document.getElementById("player-gui").innerHTML = "";
+  document.getElementById("studio-tools").classList.remove("hidden");
+  document.getElementById("nav-play").classList.remove("hidden");
+  document.getElementById("nav-stop").classList.add("hidden");
+  document.getElementById("chat-box").classList.add("hidden");
+  document.getElementById("playerlist-box").classList.add("hidden");
+  document.getElementById("hud-bottom").classList.add("hidden");
+  document.getElementById("mobile-controls").classList.add("hidden");
+  AppState.camTarget = Vector3(0, 2, 0);
+}
+
+/* ---------- Wire Events ---------- */
+let authTab = "login";
+document.getElementById("tab-login").onclick = () => {
+  authTab = "login";
+  document.getElementById("tab-login").classList.add("active");
+  document.getElementById("tab-signup").classList.remove("active");
+  document.getElementById("auth-confirm-wrap").classList.add("hidden");
+  document.getElementById("auth-submit").textContent = "Login";
+};
+document.getElementById("tab-signup").onclick = () => {
+  authTab = "signup";
+  document.getElementById("tab-signup").classList.add("active");
+  document.getElementById("tab-login").classList.remove("active");
+  document.getElementById("auth-confirm-wrap").classList.remove("hidden");
+  document.getElementById("auth-submit").textContent = "Create Account";
+};
+function enterApp() {
+  document.getElementById("auth-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("user-badge").textContent = Auth.user.name + (Auth.isGhost ? " (Ghost)" : "");
+  loadDefaultWorld();
+  resizeCanvas();
+  UI.renderExplorer();
+  Net.init(document.getElementById("auth-ws").value.trim());
+  requestAnimationFrame(loop);
+}
+document.getElementById("auth-submit").onclick = () => {
+  const u = document.getElementById("auth-user").value;
+  const p = document.getElementById("auth-pass").value;
+  const p2 = document.getElementById("auth-pass2").value;
+  const err = authTab === "signup" ? Auth.signup(u, p, p2) : Auth.login(u, p);
+  if (err) { document.getElementById("auth-msg").textContent = err; return; }
+  enterApp();
+};
+document.getElementById("auth-ghost").onclick = () => { Auth.ghost(); enterApp(); };
+document.getElementById("btn-logout").onclick = () => {
+  if (Auth.user) Net.send({ type: "leave", name: Auth.user.name });
+  location.reload();
+};
+
+document.getElementById("nav-games").onclick = () => UI.showView("games");
+document.getElementById("nav-studio").onclick = () => UI.showView("studio");
+document.getElementById("nav-avatar").onclick = () => UI.showView("avatar");
+document.getElementById("nav-publish").onclick = () => UI.showView("publish");
+document.getElementById("nav-play").onclick = startPlay;
+document.getElementById("nav-stop").onclick = stopPlay;
+
+document.getElementById("btn-toggle-left").onclick = () => document.getElementById("explorer-panel").classList.toggle("hidden");
+document.getElementById("btn-toggle-right").onclick = () => document.getElementById("props-panel").classList.toggle("hidden");
+document.getElementById("btn-toggle-out").onclick = () => document.getElementById("output-panel").classList.toggle("hidden");
+document.getElementById("btn-clear-out").onclick = () => { document.getElementById("output-log").innerHTML = ""; };
+
+document.querySelectorAll("#studio-tools button[data-tool]").forEach(btn => {
+  btn.onclick = () => {
+    AppState.tool = btn.dataset.tool;
+    document.querySelectorAll("#studio-tools button[data-tool]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+  };
+});
+document.getElementById("tool-dup").onclick = () => {
+  if (AppState.selected && AppState.selected.Parent) {
+    const c = AppState.selected.Clone();
+    if (c.Position) c.Position.x += 2;
+    c.SetParent(AppState.selected.Parent);
+    AppState.selected = c;
+    UI.renderExplorer(); UI.renderProps();
+  }
+};
+document.getElementById("tool-del").onclick = () => {
+  if (AppState.selected && AppState.selected.Parent) {
+    AppState.selected.Destroy();
+    AppState.selected = null;
+    UI.renderExplorer(); UI.renderProps();
+  }
+};
+document.getElementById("tool-focus").onclick = () => {
+  if (AppState.selected && AppState.selected.Position) AppState.camTarget = { ...AppState.selected.Position };
+};
+document.getElementById("tool-script").onclick = () => {
+  if (AppState.selected && AppState.selected.ClassName === "Script") UI.openScriptEditor(AppState.selected);
+};
+
+document.getElementById("add-class-select").onchange = (e) => {
+  const cls = e.target.value; e.target.value = "";
+  if (!cls) return;
+  const parent = AppState.selected || (cls === "Script" ? Game.ServerScriptService : cls === "Tool" ? Game.StarterPack : (cls.includes("Gui") || cls.includes("Text")) ? Game.StarterGui : cls === "Sound" ? Game.SoundService : cls === "Team" ? Game.Teams : Game.Workspace);
+  const inst = new BFInstance(cls);
+  inst.SetParent(parent);
+  AppState.selected = inst;
+  UI.renderExplorer(); UI.renderProps();
+};
+
+document.getElementById("script-save-btn").onclick = () => {
+  if (AppState.selected && AppState.selected.ClassName === "Script") {
+    AppState.selected.Source = document.getElementById("script-code").value;
+    outLog("Saved script: " + AppState.selected.Name);
+  }
+};
+document.getElementById("script-run-btn").onclick = () => {
+  if (AppState.selected && AppState.selected.ClassName === "Script") {
+    AppState.selected.Source = document.getElementById("script-code").value;
+    runSingleScript(AppState.selected);
+  }
+};
+
+document.getElementById("pub-submit").onclick = () => {
+  if (Auth.isGhost) return;
+  const title = document.getElementById("pub-title").value.trim() || "Untitled Game";
+  const desc = document.getElementById("pub-desc").value.trim();
+  const list = JSON.parse(localStorage.getItem(LS_GAMES) || "[]");
+  list.unshift({ id: uid(), title, author: Auth.user.name, desc, world: serializeWorld() });
+  localStorage.setItem(LS_GAMES, JSON.stringify(list));
+  document.getElementById("pub-status").textContent = `Published "${title}" to catalog!`;
+};
+
+document.getElementById("chat-form").onsubmit = (e) => {
+  e.preventDefault();
+  const inp = document.getElementById("chat-input");
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = "";
+  Net.addChat(Auth.user.name, txt);
+};
+</script>
+</body>
+</html>
